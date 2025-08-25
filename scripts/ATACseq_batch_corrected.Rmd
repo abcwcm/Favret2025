@@ -1,0 +1,433 @@
+---
+title: atac-seq tcf1 paper
+subtitle:  "atac-seq tcf1 paper 2025"
+date: '`r format(Sys.Date(), "%B %d, %Y")`'
+output:
+  html_document:
+    highlight: tango
+    df_print: paged
+    toc: yes
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    toc_depth: 3
+    code_folding: hide
+editor_options:
+  chunk_output_type: console
+---
+
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message=FALSE, warning=FALSE, result='hold',fig.width=10,tidy=TRUE, cache=FALSE)
+knitr::opts_knit$set(progress=TRUE,verbose=TRUE)
+```
+
+```{r libraries, cache=FALSE}
+library(DiffBind)
+library(data.table)
+library(magrittr)
+library(knitr)
+library(ggplot2); theme_set(theme_bw(base_size = 16))
+library(DESeq2)
+library(dplyr)
+library(openxlsx)
+library(stringr)
+library(DEGreport)
+library(tibble)
+library(ggsci)
+library(pals)
+library(clusterProfiler)
+library(pheatmap)
+library(RColorBrewer)
+library("org.Mm.eg.db")
+library(fgsea)
+library(plyr)
+library(ggalt)
+library(ggrepel)
+library(ChIPseeker)
+library(TxDb.Mmusculus.UCSC.mm10.knownGene)
+library(kableExtra)
+library(rGREAT)
+library(forcats)
+library(sva)
+```
+
+
+
+```{r}
+decoder.data <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/atac_decoder_july2025.csv")
+```
+
+
+```{r}
+decoder.data$Condition_2 <- factor(decoder.data$Condition_2, levels = c("N","E6h", "E12h","E24h","E48h_P1-3", "E48h_P4-6_25lo","E48h_P4-6_25hi","E5d", "M"))
+
+decoder.data$batch_names <- factor(decoder.data$batch_names, levels = c("Natalie", "Michael", "Mary" ))
+
+kable(decoder.data, row.names=FALSE,  padding = 0, longtable=TRUE) %>%  kable_styling(bootstrap_options = c("striped", "hover", "condensed"))
+
+rownames(decoder.data) <- decoder.data$SampleID
+```
+
+
+
+```{r}
+DB <- readRDS("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/mary_tcf1paper_peaks.Rds")
+#return raw peaks
+DB <- dba.count(DB, peaks=NULL, score=DBA_SCORE_READS)
+
+#DB <- dba.count(DB, peaks=NULL, score=DBA_SCORE_NORMALIZED)
+
+consensus_peaks <- dba.peakset(DB, peaks=NULL, bRetrieve=TRUE)
+raw_counts = as.data.frame(mcols(consensus_peaks))
+#add chr name and position to the row.names
+rownames(raw_counts) <- paste0(as.data.frame(consensus_peaks)$seqnames, ":",as.data.frame(consensus_peaks)$start,"-",as.data.frame(consensus_peaks)$end)
+
+colnames(raw_counts) <- gsub(".", "-", colnames(raw_counts), fixed = TRUE)
+#check everything is in order
+```
+
+
+```{r}
+all(decoder.data$SampleID == colnames(raw_counts))
+#save raw counts.
+#write.csv(raw_counts, "Atac_raw_counts.csv", quote = F, sep = ",")
+```
+
+```{r}
+#count number of peaks per sample
+number_peaks <- data.frame()
+for(name in names(raw_counts)){
+  subset <- raw_counts[,name]
+  subset <- subset[subset!=0]
+  peaks <- as.data.frame(as.numeric(length(subset)))
+  df_num_peaks <- cbind(as.data.frame(name), peaks)
+  number_peaks <- rbind(number_peaks,df_num_peaks)
+}
+
+```
+
+```{r}
+number_peaks <- number_peaks %>% dplyr::rename(num_peaks=2)
+ggplot(number_peaks, aes(x = num_peaks, y = name, fill = name)) +
+  geom_bar(stat = "identity") + coord_flip()
+```
+
+
+
+# Sample clustering and visualization {.tabset}
+
+
+## DESeq2 no batch.
+
+```{r createDDS}
+dds <- DESeq2::DESeqDataSetFromMatrix(countData = raw_counts, 
+                                      colData = decoder.data, 
+                                      design = ~ Condition_2)
+keep <- edgeR::filterByExpr(counts(dds), design = model.matrix(~ Condition_2, data = colData(dds)))
+dds <- dds[keep,]
+
+dds <- estimateSizeFactors(dds)
+vsd <- DESeq2::vst(dds, blind = TRUE)
+```
+
+## Batch correct using SVA.
+
+```{r}
+# Estimate 3 surrogate variables using sva and add them to design matrix
+mod1 <- model.matrix(~Condition_2, decoder.data)
+mod0 <- model.matrix(~1, decoder.data)
+dat <- assay(vsd)
+svseq <- sva(dat, mod1, mod0, n.sv = 3)
+dds$SV1 = svseq$sv[,1]
+dds$SV2 = svseq$sv[,2]
+dds$SV3 = svseq$sv[,3]
+design(dds) = ~SV1+SV2+SV3+Condition_2
+```
+
+```{r}
+# Perform differential expression analysis
+dds <- DESeq(dds, fitType = "parametric")
+
+# Remove batch effects from the transformed counts and save the DESeqDataSet and transformed counts objects
+assay(vsd) =  limma::removeBatchEffect(assay(vsd), covariates = svseq$sv, design = mod1)
+```
+
+```{r}
+saveRDS(dds, "atac_sva_dds.RData")
+saveRDS(vsd, "atac_sva_vsd.RData")
+```
+
+```{r}
+dds <- readRDS("atac_sva_dds.RData")
+vsd <- readRDS("atac_sva_vsd.RData")
+
+```
+
+```{r}
+ntop = 1000
+```
+
+
+Top `ntop` most variable genes based on VST normalized data
+
+```{r get_var_pca}
+Pvars <- rowVars(assay(vsd))
+select <- order(Pvars, decreasing = TRUE)[seq_len(min(ntop, length(Pvars)))]
+PCA <- prcomp(t(assay(vsd)[select, ]), scale = F)
+percentVar <- round(100*PCA$sdev^2/sum(PCA$sdev^2),1)
+dataGG = data.frame(PC1 = PCA$x[,1], PC2 = PCA$x[,2], sampleName = colData(vsd)$SampleID_new,colData(vsd))
+```
+
+
+```{r}
+my_colors <- c("N" = "#636363", "E6h" = "#e5f5f9", "E12h" = "#ccece6",
+               "E24h" = "#99d8c9","E48h_P1-3"= "#66c2a4", "E48h_P4-6_25lo" = "#41ae76",
+               "E48h_P4-6_25hi"= "#238b45", "E5d"= "#00441b","M"="#002E00")
+my_shapes <- c("Natalie" = 21, "Michael" = 22, "Mary" = 24)
+
+
+group_centroids <- aggregate(cbind(PC1, PC2) ~ Condition_2, data = dataGG, FUN = mean)
+```
+
+
+```{r}
+
+dataGG$PC1_jitter <- jitter(dataGG$PC1, amount = 5)
+dataGG$PC2_jitter <- jitter(dataGG$PC2, amount = 5)
+
+p <- qplot(
+  x = PC1, y = PC2,
+  data = dataGG,
+  color = Condition_2,
+  fill = Condition_2,
+  shape = batch_names,
+  alpha = I(1),
+  color = I("black"),   
+  size = I(12),
+  main = paste0("PC1 vs PC2, top ", ntop, " variable peaks")
+) +
+  labs(
+    x = paste0("PC1, VarExp: ", round(percentVar[1], 4)),
+    y = paste0("PC2, VarExp: ", round(percentVar[2], 4)),
+    shape = "Batch"
+  ) +
+  scale_color_manual(values = my_colors, guide = "none") +
+  scale_shape_manual(values = my_shapes) +
+  scale_fill_manual(values = my_colors, guide = "none") +
+  guides(alpha = "none", shape = "none") +  # remove all legends
+  theme_bw() +
+  theme(
+    panel.grid = element_blank(),
+    legend.position = "none"  # fully removes the legend
+  )
+
+ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/ATAC_pca_batch_corrected_no_names.pdf", plot = p, width = 10, height = 8, dpi = 300)
+
+```
+
+
+***
+# Peak calling and annotation
+# {-}
+
+
+```{r peak_annot}
+consensus_peaks_anno <- annotatePeak(consensus_peaks, tssRegion=c(-1000, 1000), TxDb=TxDb.Mmusculus.UCSC.mm10.knownGene, annoDb="org.Mm.eg.db")
+consensus_peaks_anno <- as.GRanges(consensus_peaks_anno)
+consensus_peaks_anno <- sortSeqlevels(consensus_peaks_anno)
+consensus_peaks_anno <- sort(consensus_peaks_anno)
+consensus_peaks_anno_gr <- as.data.frame(consensus_peaks_anno)
+consensus_peaks_anno_gr$basic_annotation <- ""
+consensus_peaks_anno_gr$basic_annotation[grep("Exon|UTR", consensus_peaks_anno_gr$annotation) ] <- "Exon"
+consensus_peaks_anno_gr$basic_annotation[grep("Promoter", consensus_peaks_anno_gr$annotation) ] <- "Promoter"
+consensus_peaks_anno_gr$basic_annotation[grep("Intron", consensus_peaks_anno_gr$annotation) ] <- "Intron"
+consensus_peaks_anno_gr$basic_annotation[grep("Downstream|Intergenic", consensus_peaks_anno_gr$annotation) ] <- "Intergenic"
+consensus_peaks_anno_gr$peakID <- paste0("peak_",seq(1, nrow(consensus_peaks_anno_gr)))
+consensus_peaks_anno_gr$seqname_pasted <- paste0(consensus_peaks_anno_gr$seqnames, ":", consensus_peaks_anno_gr$start,"-", consensus_peaks_anno_gr$end )
+#rownames(consensus_peaks_anno_gr) <- consensus_peaks_anno_gr$peakID
+write.table(consensus_peaks_anno_gr, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", col.names = T, row.names = F)
+subset_anno <- consensus_peaks_anno_gr %>% dplyr::select(annotation, SYMBOL, seqname_pasted)
+```
+
+```{r}
+#plot percentage of annotation in the consensus peak atlas.
+subset_anno <- consensus_peaks_anno_gr %>% dplyr::select(seqnames, start, end, basic_annotation, SYMBOL)
+print(paste0("Number of peaks in the peak atlas ", dim(subset_anno)[1]))
+anno.df <- data.frame(prop.table(table(subset_anno$basic_annotation))*100)
+names(anno.df) <- c("category", "percent")
+anno.df$category <- factor(anno.df$category, levels = levels(anno.df$category))
+anno.df$label = paste0(sprintf("%.0f", anno.df$percent), "%")
+xlab=""
+ylab="Percentage(%)"
+title=paste0("Genomic Feature Distribution of peak atlas \n")
+
+p <- ggplot(anno.df, aes(x = "", fill = category, y = percent))+ 
+    geom_bar(stat="identity",  width = 0.4) + theme_classic(base_size=10) + 
+    ggtitle(title) + theme(legend.position="bottom")+ 
+    scale_fill_manual(values = c("#F8C71D", "#9EC840", "#16ACE0", "#E47150"))+ 
+    geom_text(aes(label = label), position = position_stack(vjust = 0.5), size = 5) +
+    coord_polar("y", start=0)  + theme(axis.text.x=element_blank()) + xlab("") 
+print(p)
+```
+
+
+```{r}
+subset_anno$peak_position <- paste0(subset_anno$seqnames, ":",subset_anno$start,"-",subset_anno$end)
+subset_anno <- subset_anno %>% dplyr::select(peak_position,basic_annotation, SYMBOL )
+```
+
+
+# Differential accessibility analysis
+# {-}
+
+To identify differentially accessibile sites, we used *Deseq2* after getting consensus peak atlas by *DiffBind*. Peaks were called if found in 75% of the samples from same condition.
+
+In addition to pairwise tests, we can try determine  genes which change differently over time. o do this, we use a likelihood ratio test (LRT) with the following models:
+
+
+# DiffBind 
+
+*DiffBind* is a Bioconductor package designed to identify sites that are differentially enriched between two sample groups. This is accomplished in four steps:
+
+1. **Reading in the peak sets**. *DiffBind* takes as input the filtered peaks from MACS for the individual replicates with the appropriate information about condition and sample type.
+2. **Generate consensus peak set**. All the overlapping peaks between samples are identified and merged, thereby generating a single set of unique genomic intervals (i.e., a consensus peak set that corresponds to the union of all peaks found in both replicates).
+3. **Counting reads per peak**. After the consensus peak set is generated, *DiffBind* uses the filtered alignments to count the number of reads which overlap each interval in each sample. The counts per peak are used for subsequent differential peak analysis.
+
+
+```{r }
+normCounts = assay(vsd)
+write.csv(normCounts,"/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/corrected_log_transform_counts.csv",quote = F )
+varInt="Condition_2"
+de.all <- list()
+alphaTR = 0.05
+lfcThres = 1
+```
+
+
+```{r deseq2}
+for (comp in combn(nlevels(colData(dds)[,varInt]), 2, simplify=FALSE)){
+  levelRef <- levels(colData(dds)[,varInt])[comp[1]]
+  levelTest <- levels(colData(dds)[,varInt])[comp[2]]
+  res <- results(dds, contrast=c(varInt, levelTest, levelRef), alpha=alphaTR) %>% as.data.frame()
+  de.all[[paste0(levelTest,"_vs_",levelRef)]] <- res
+  levelRef_samples <- rownames(as.data.frame(colData(dds)))[as.data.frame(colData(dds))[,varInt] %in% levelRef]
+  res$levelRef_ave <- rowMeans( counts(dds,normalized=TRUE)[,levelRef_samples])
+  res <- res %>% dplyr::rename(!!paste0("levelRef_",levelRef):=levelRef_ave)
+  levelTest_samples <- rownames(as.data.frame(colData(dds)))[as.data.frame(colData(dds))[,varInt] %in% levelTest]
+  res$levelTest_ave <- rowMeans( counts(dds,normalized=TRUE)[,levelTest_samples])
+  res <- res %>% dplyr::rename(!!paste0("levelTest_",levelTest):=levelTest_ave)
+  res$peak_position <- rownames(res)
+  res <- join(res, subset_anno, type="inner")
+  res <- res %>% dplyr::select(peak_position, everything())
+  write.csv(res, paste0("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/deseq2_results/", levelTest,"_vs_",levelRef, "_deseq2_res.csv"), quote = F)
+
+}
+```
+
+
+The following genes were detected as differentially expressed (adjusted p < `r alphaTR` and abs(log2FoldChange) > `r lfcThres`):
+
+
+```{r printDEGtable}
+de.all.sig <- lapply(de.all, subset, padj < alphaTR & abs(log2FoldChange) > lfcThres)
+de.all.sig_pos <- lapply(de.all, subset, padj < alphaTR & log2FoldChange > lfcThres)
+de.all.sig_neg <- lapply(de.all, subset, padj < alphaTR & log2FoldChange < -(lfcThres))
+
+res =  as.data.frame(sapply(de.all.sig, nrow))
+res$pos_DE =  sapply(de.all.sig_pos, nrow)
+res$neg_DE =  sapply(de.all.sig_neg, nrow)
+res$all_DE <- res$`sapply(de.all.sig, nrow)`
+res <- res %>% dplyr::arrange(desc(all_DE))
+res$`sapply(de.all.sig, nrow)` <- NULL
+rel.contrs = 1:nrow(res)
+
+as_tibble(cbind(res,"contrast #"=rel.contrs) %>%  tibble::rownames_to_column(var="contrast"))
+
+```
+
+
+
+
+
+```{r}
+res_subset <- res[,1:2]
+res_subset$comparison <- rownames(res_subset)
+res_subset$comparison <- factor(res_subset$comparison, levels = res_subset$comparison)
+rownames(res_subset) <- NULL
+# Combine pos_DE and neg_DE into a unique column "value"
+new_values <- as.data.frame(rep(res_subset$comparison, 2))
+new_values <- new_values %>% dplyr::rename("comparison"=1)
+new_values$value <- c(res_subset$pos_DE, res_subset$neg_DE)
+new_values$direction <- rep("positive",nrow(new_values))
+new_values$direction[(nrow(new_values)/2+1):nrow(new_values)] <- "negative"
+# Create a new column "direction" based on pos_DE and neg_DE values
+new_values$new_value <- new_values$value
+new_values$new_value <- ifelse(new_values$direction =="positive", new_values$new_value, -new_values$new_value)
+
+```
+
+
+
+```{r printDEnumbers, eval=FALSE, fig.height=15, fig.width=20}
+# Color based on value
+color <- ifelse(new_values$new_value < 0,  "lightblue", "pink")
+new_values$comparison <- fct_inorder(new_values$comparison)
+ggplot(new_values, aes(x = comparison, y = new_value)) +
+  geom_bar(stat = "identity",
+           show.legend = FALSE,
+           fill = color,      # Background color
+           color = "white") + # Border color
+  xlab("Group") +
+  ylab("Value") +
+  coord_flip()
+```
+
+
+```{r}
+comparison_interest <- c("E6h_vs_N", "E12h_vs_E6h", "E24h_vs_E12h", "E48h_P1-3_vs_E24h", "E48h_P4-6_25lo_vs_E48h_P1-3",
+                         "E5d_vs_E48h_P4-6_25lo", "M_vs_E5d" )
+
+comparison_interest_2 <- c("E6h_vs_N", "E12h_vs_E6h", "E24h_vs_E12h", "E48h_P1-3_vs_E24h", "E48h_P4-6_25hi_vs_E48h_P1-3")
+
+new_values_1 <- new_values %>%
+  filter(comparison %in% comparison_interest) %>%
+  mutate(
+    direction = ifelse(new_value < 0, "Closing", "Openning"),
+    comparison = factor(comparison, levels = comparison_interest) 
+  )
+
+p_comp_1 <- ggplot(new_values_1, aes(x = comparison, y = new_value, fill = direction)) +
+  geom_bar(stat = "identity", position = position_dodge(width = 0), color = "white") +
+  scale_fill_manual(values = c("Openning" = "red", "Closing" = "blue")) +
+  xlab("Comparison") +
+  ylab("No. of peak changes") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+p_comp_1
+
+
+new_values_2 <- new_values %>%
+  filter(comparison %in% comparison_interest_2) %>%
+  mutate(
+    direction = ifelse(new_value < 0, "Closing", "Openning"),
+    comparison = factor(comparison, levels = comparison_interest_2) 
+  )
+
+p_comp_2 <- ggplot(new_values_2, aes(x = comparison, y = new_value, fill = direction)) +
+  geom_bar(stat = "identity", position = position_dodge(width = 0), color = "white") +
+  scale_fill_manual(values = c("Openning" = "red", "Closing" = "blue")) +
+  xlab("Comparison") +
+  ylab("No. of peak changes") +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+p_comp_2
+
+```
+
+
+# {-}
+
+
+# Session Info
+```{r session, message=FALSE, warning=FALSE, cache=FALSE,echo=FALSE, fig.width=10, fig.height=5.5, context="data"}
+sessionInfo()
+```

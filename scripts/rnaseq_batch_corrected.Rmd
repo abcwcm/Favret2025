@@ -1,0 +1,526 @@
+---
+title: tcf1 paper RNA
+subtitle:  "TCF1 RNA study"
+author: "maa"
+date: '`r format(Sys.Date(), "%B %d, %Y")`'
+output:
+  html_document:
+    highlight: tango
+    df_print: paged
+    toc: yes
+    toc_float:
+      collapsed: false
+      smooth_scroll: true
+    toc_depth: 3
+    code_folding: hide
+editor_options:
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message=FALSE, warning=FALSE, result='hold',fig.width=10,tidy=TRUE, cache=FALSE, error = T)
+knitr::opts_knit$set(progress=TRUE,verbose=TRUE)
+```
+
+```{r libraries, cache=FALSE}
+library(data.table)
+library(magrittr)
+library(knitr)
+library(ggplot2); theme_set(theme_bw(base_size = 16))
+library(DESeq2)
+library(dplyr)
+library(openxlsx)
+library(stringr)
+library(DEGreport)
+library(tibble)
+library(ggsci)
+library(pals)
+library(clusterProfiler)
+library(pheatmap)
+library(RColorBrewer)
+library("org.Mm.eg.db")
+library(fgsea)
+library(plyr)
+library(forcats)
+suppressMessages(library(kableExtra))
+library(msigdbr)
+library(ggrepel)
+library(sva)
+library(msigdbdf)
+```
+
+```{r decoder}
+decoder.data <- read.xlsx("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/rna_metadata_july2025.xlsx")
+```
+
+```{r}
+
+decoder.data$replicate <- factor(decoder.data$replicate)
+row.names(decoder.data) = decoder.data$sample.ID
+decoder.data$condition_new <- factor(decoder.data$condition_new, levels = c("N" , "E6h" , "E12h","E24h" ,"E48h_P1-3", "E48h_P4-6_25lo" , "E48h_P4-6_25hi","SLEC", "MPEC", "E5d","TEM", "M_2017", "TCM"))
+```
+
+```{r}
+counts_new_data <- read.table(file = "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/rna/trimmed/gene.counts.txt", header = TRUE, check.names=FALSE, row.names=1)
+colnames(counts_new_data) <- str_replace_all(colnames(counts_new_data), ".merged.bam", "")
+
+decoder.data_new_data <- decoder.data[decoder.data$sample.ID %in% colnames(counts_new_data),]
+
+if (!identical(colnames(counts_new_data[,6:ncol(counts_new_data)]), decoder.data_new_data$sample.ID)) {
+  stop("Column names in counts do not match sample IDs in decoder data")
+}
+
+counts_new_data <- counts_new_data[,c(decoder.data_new_data$sample.ID)]
+```
+
+#Load the results of old data.
+
+```{r}
+my_files <- list.files("/SSD/shared/forMaiderForMary/rnaseq/", pattern=".gene.counts")
+```
+
+```{r}
+my_files2 <- unique(str_extract(my_files[1:21], '.*(?=\\.gene.counts)'))
+#All the files in same format to read it correctly
+for (i in my_files2) {
+  filename <- str_extract(i,"[0-9]*-MP-[0-9]*")
+  wd <- paste0("/SSD/shared/forMaiderForMary/rnaseq/", i, ".gene.counts")
+  if (file.size(wd) > 0) {
+    assign(filename, read.table(wd, header = TRUE, check.names=FALSE, row.names=1))
+  } else {
+    cat("File", wd, "is empty.\n")
+  }
+}
+```
+
+```{r}
+my_files2 <- unique(str_extract(my_files[22:30], '.*(?=\\.gene.counts)'))
+#All the files in same format to read it correctly
+for (i in my_files2) {
+  filename <- str_extract(i,"SRR[0-9]*_GSM[0-9]*")
+  wd <- paste0("/SSD/shared/forMaiderForMary/rnaseq/", i, ".gene.counts")
+  if (file.size(wd) > 0) {
+    assign(filename, read.table(wd, header = TRUE, check.names=FALSE, row.names=1))
+  } else {
+    cat("File", wd, "is empty.\n")
+  }
+}
+```
+
+```{r}
+mp_matches <- mget(ls(pattern = "-MP-"))
+srr_matches <- mget(ls(pattern = "SRR"))
+both_matches <- c(mp_matches, srr_matches)
+
+counts_old_data <- data.frame()
+for (k in seq_along(both_matches)) {
+  data_frame <- both_matches[[k]]
+  data_frame$gene_id <- rownames(data_frame)
+  data_frame <- data_frame %>% dplyr::select(gene_id, everything()) %>% dplyr::select(gene_id, ncol(data_frame))
+  
+  # Merge the data frame with total_big_merged_output
+  counts_old_data <- plyr::join(counts_old_data, data_frame, type = "full")
+}
+```
+
+```{r}
+rownames(counts_old_data) <- counts_old_data$gene_id
+counts_old_data$gene_id <- NULL
+names(counts_old_data) <- str_extract_all(names(counts_old_data), "[0-9]*-MP-[0-9]*|SRR[0-9]*_GSM[0-9]*")
+counts_old_data <- counts_old_data %>% dplyr::rename("8781-MP-0001_michael"="8781-MP-0001", "8781-MP-0002_michael"="8781-MP-0002", "8781-MP-0003_michael"="8781-MP-0003")
+```
+
+```{r}
+all(rownames(counts_old_data) == rownames(counts_new_data))
+```
+
+```{r}
+all_counts <- cbind(counts_new_data,counts_old_data)
+#order based on metadta order
+all_counts <- all_counts[,decoder.data$sample.ID]
+
+write.table(all_counts, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/raw_three_batches_counts.csv", sep = ",", quote = F)
+```
+
+# Samples
+
+The following samples were part of this analysis:
+
+```{r}
+as_tibble(decoder.data)
+```
+
+```{r}
+all(rownames(decoder.data) == colnames(all_counts))
+```
+
+# PCA
+
+```{r createDDS}
+dds <- DESeq2::DESeqDataSetFromMatrix(countData = all_counts, 
+                                      colData = decoder.data, 
+                                      design = ~ condition_new)
+
+keep <- edgeR::filterByExpr(counts(dds), design = model.matrix(~ condition_new, data = colData(dds)))
+dds <- dds[keep,]
+
+dds <- estimateSizeFactors(dds)
+vsd <- DESeq2::vst(dds, blind = TRUE)
+```
+
+```{r}
+ntop = 1000
+```
+
+Top `ntop` most variable genes based on VST normalized data
+
+```{r get_var_pca}
+
+Pvars <- matrixStats::rowVars(assay(vsd), useNames = TRUE)
+select <- order(Pvars, decreasing = TRUE)[seq_len(min(ntop, length(Pvars)))]
+PCA <- prcomp(t(assay(vsd)[select, ]), scale = F)
+percentVar <- round(100*PCA$sdev^2/sum(PCA$sdev^2),1)
+dataGG = data.frame(PC1 = PCA$x[,1], PC2 = PCA$x[,2], sampleName = row.names(colData(vsd)),colData(vsd))
+rownames(dataGG) <- dataGG$replicate
+```
+
+## PCA based on different batches.
+
+```{r}
+p = qplot(PC1, PC2, data = dataGG, shape=Batch, size=I(3),  main = paste0("PC1 vs PC2, top ", ntop,  " variable genes")) + labs(x = paste0("PC1, VarExp:", round(percentVar[1],4)), y = paste0("PC2, VarExp:", round(percentVar[2],4))) + theme_bw() + theme(legend.position="bottom")   +geom_label_repel(aes(label=row.names(dataGG)))
+pp2 <- p + ggalt::geom_encircle(data=dataGG,aes(group=condition_new, fill = condition_new), s_shape=0.2, expand=0.07, alpha=0.2, show.legend = T) 
+ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/RNA_pca_no_batch_correction.png", plot = pp2, width = 10, height = 8, dpi = 300)
+
+```
+
+#  {.unnumbered}
+
+# SVA correction.
+
+## PCA corrected.
+
+```{r}
+# Estimate 3 surrogate variables using sva and add them to design matrix
+mod1 <- model.matrix(~condition_new, decoder.data)
+mod0 <- model.matrix(~1, decoder.data)
+dat <- assay(vsd)
+svseq <- sva(dat, mod1, mod0, n.sv = 3)
+dds$SV1 = svseq$sv[,1]
+dds$SV2 = svseq$sv[,2]
+dds$SV3 = svseq$sv[,3]
+design(dds) = ~SV1+SV2+SV3+condition_new
+
+# Perform differential expression analysis
+dds <- DESeq(dds, fitType = "parametric")
+
+# Remove batch effects from the transformed counts and save the DESeqDataSet and transformed counts objects
+assay(vsd) =  limma::removeBatchEffect(assay(vsd), covariates = svseq$sv, design = mod1)
+```
+
+```{r}
+saveRDS(dds, "rna_sva_dds.RData")
+saveRDS(vsd, "rna_sva_vsd.RData")
+
+```
+
+```{r}
+dds <- readRDS("rna_sva_dds.RData")
+vsd <- readRDS("rna_sva_vsd.RData")
+```
+
+```{r}
+Pvars <- matrixStats::rowVars(assay(vsd), useNames = TRUE)
+select <- order(Pvars, decreasing = TRUE)[seq_len(min(ntop, length(Pvars)))]
+PCA <- prcomp(t(assay(vsd)[select, ]), scale = F)
+percentVar <- round(100*PCA$sdev^2/sum(PCA$sdev^2),1)
+dataGG = data.frame(PC1 = PCA$x[,1], PC2 = PCA$x[,2], sampleName = row.names(colData(vsd)),colData(vsd))
+rownames(dataGG) <- dataGG$replicate
+```
+
+```{r}
+my_colors <- c("N" = "#636363", "E6h" = "#e5f5f9", "E12h" = "#ccece6",
+               "E24h" = "#99d8c9","E48h_P1-3"= "#66c2a4", "E48h_P4-6_25lo" = "#41ae76",
+               "E48h_P4-6_25hi"= "#238b45","SLEC"= "#006d2c", "MPEC"= "#00441b", "E5d"= "#00441b",
+               "TEM"="#003200", "M_2017"="#001e00", "TCM"="#001e00")
+my_shapes <- c("Natalie" = 21, "Michael" = 22, "Mary" = 24)
+
+
+group_centroids <- aggregate(cbind(PC1, PC2) ~ condition_new, data = dataGG, FUN = mean)
+```
+
+
+```{r}
+
+dataGG$PC1_jitter <- jitter(dataGG$PC1, amount = 5)
+dataGG$PC2_jitter <- jitter(dataGG$PC2, amount = 5)
+
+p <- qplot(
+  x = PC1, y = PC2,
+  data = dataGG,
+  color = condition_new,
+  fill=condition_new,
+  alpha = I(1),
+  shape = Batch,
+  color = I("black"),   
+  size = I(12),
+  main = paste0("PC1 vs PC2, top ", ntop, " variable genes")
+) +
+  labs(
+    x = paste0("PC1, VarExp: ", round(percentVar[1], 4)),
+    y = paste0("PC2, VarExp: ", round(percentVar[2], 4)),
+    shape = "Batch"  # Keep shape legend (batches)
+  ) +
+  scale_color_manual(values = my_colors, guide = "none") +
+  scale_shape_manual(values = my_shapes) +
+  scale_fill_manual(values = my_colors, guide = "none") +
+  guides(alpha = "none") +  
+  theme_bw() +
+  theme(
+    panel.grid = element_blank(),
+    legend.position = "none",
+  ) 
+
+ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/RNA_pca_batch_corrected_no_names.pdf", plot = p, width = 10, height = 8, dpi = 300)
+```
+
+#  {.unnumbered}
+
+```{r}
+normCounts = assay(vsd)
+```
+
+```{r}
+write.csv(normCounts,"/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/corrected_log_transform_RNA_counts.csv",quote = F )
+```
+
+
+# Look for genes differentially expressed across time points {.tabset}
+
+```{r}
+# Likelihood ratio test
+dds_lrt <- DESeq(dds, test="LRT", reduced = ~ 1)
+```
+
+```{r}
+res_LRT <- results(dds_lrt)
+# Create a tibble for LRT results
+res_LRT_tb <- res_LRT %>%
+  data.frame() %>%
+  rownames_to_column(var="gene") %>% 
+  as_tibble()
+```
+
+## TCR signaling (mmu04660 KEGG) subset on LRT significant genes .
+
+```{r}
+library(KEGGREST)
+tcr_sig <- keggGet("mmu04660")
+genes <- tcr_sig[[1]][["GENE"]]
+gene_list <- c()
+gene_symbols <- sapply(genes, function(x) {
+  if (grepl(";", x)) {
+    # Get the portion before the semicolon
+    gene <- strsplit(x, ";")[[1]][1]
+    gene_list <- c(gene)
+  } 
+})
+
+gene_symbols <- gene_symbols[!is.null(gene_symbols)]
+gene_symbols <- trimws(gene_symbols)
+TCR_gene_symbols <- gene_symbols[!gene_symbols %in% "NULL"]
+```
+
+```{r}
+#check how these genes look in the LRT
+TCR_LRT <- res_LRT_tb %>% filter(gene %in% TCR_gene_symbols ) %>% filter(padj < 0.0001) 
+tcr_lrt_genes <- TCR_LRT$gene
+```
+
+```{r}
+tcr_lrt_genes <- rownames(normCounts)[rownames(normCounts) %in% tcr_lrt_genes]
+gene_symbols_present <- rownames(normCounts)[rownames(normCounts) %in% TCR_gene_symbols]
+
+```
+
+```{r}
+decoder.data$condition_new <- factor(decoder.data$condition_new, levels = c("N" , "E6h" , "E12h","E24h" ,"E48h_P1-3", "E48h_P4-6_25lo" , "E48h_P4-6_25hi","SLEC", "MPEC", "E5d","TEM", "TCM", "M_2017"))
+```
+
+```{r }
+annot_col = data.frame(Condition = decoder.data$condition_new,row.names= decoder.data$replicate)
+annot_col = annot_col[,"Condition", drop=F]
+```
+
+```{r }
+all(rownames(decoder.data) == colnames(normCounts))
+colnames(normCounts) <- decoder.data$replicate
+
+```
+
+```{r}
+desired_order <- decoder.data %>% 
+  arrange(condition_new) %>% 
+  pull(replicate)
+```
+
+```{r}
+desired_order <- as.character(desired_order)
+```
+
+In this new analysis what I have done has been the following: Run LTR analysis: Subset the LTR analysis based on the genes in the patwhays of interest. Keep only genes below p \< 0.0001. Plot them in a heatmap and cluster them by hierarchical clustering.
+
+```{r, fig.height=18, fig.width=12}
+breaksList = seq(-1.5, 1.5, by = 0.1)
+norm_desired <- normCounts[tcr_lrt_genes,desired_order]
+annotation_colors = list(Condition=c("N" = "#636363", "E6h" = "#e5f5f9", "E12h" = "#ccece6",
+               "E24h" = "#99d8c9","E48h_P1-3"= "#66c2a4", "E48h_P4-6_25lo" = "#41ae76",
+               "E48h_P4-6_25hi"= "#238b45","SLEC"= "#006d2c", "MPEC"= "#00441b", "E5d"= "#00441b",
+               "TEM"="#003200", "TCM"="#001e00",  "M_2017"="#001e00"))
+annot_col <- annot_col[colnames(norm_desired), , drop = FALSE]
+```
+
+```{r, fig.height=18, fig.width=12}
+row_clust <- hclust(dist(norm_desired))
+row_order <- row_clust$order
+
+pheatmap(norm_desired[row_order,],
+         scale="row", 
+         color = colorRampPalette(c("navy", "white", "firebrick3"))(length(breaksList)), 
+         breaks = breaksList, 
+         cluster_rows = F, 
+         cluster_cols = FALSE, 
+         annotation_col = annot_col, 
+         annotation_colors = annotation_colors,
+         main = "TCR on LRT genes",
+         gaps_col = c(9,12,19,22,26,29,32,36,40,43,46,49), 
+         show_colnames = F,
+         show_rownames = T,
+         cellheight = 10,
+        cellwidth = 10,
+         fontsize_row = 12)
+dev.off()
+```
+
+
+
+```{r}
+#filtered by the peaks of interest
+peaks_interest <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/annotated_supervised_clustering_pre_early_groups_round1.csv")
+
+```
+
+## TCR signaling (mmu04660 KEGG) genes subseted by peaks of interest significant for LTR.
+
+```{r, fig.height=10, fig.width=12}
+tcr_lrt_genes_peaks <- tcr_lrt_genes[tcr_lrt_genes %in% peaks_interest$SYMBOL]
+counts_interest <- normCounts[tcr_lrt_genes_peaks,desired_order]
+row_clust <- hclust(dist(counts_interest))
+row_order <- row_clust$order
+
+pdf(file = "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/tcr_cytokine_plots/tcr_lrt_peaks_interest.pdf",   # The directory you want to save the file in
+    width = 14, # The width of the plot in inches
+    height = 12) # The height of the plot in inches
+
+test_plot <- pheatmap(counts_interest[row_order,],
+         scale="row", 
+         color = colorRampPalette(c("navy", "white", "firebrick3"))(length(breaksList)), 
+         breaks = breaksList, 
+         cluster_rows = F,
+         cluster_cols = FALSE, 
+         annotation_col = annot_col, 
+         annotation_colors = annotation_colors,
+         main = "TCR genes within peaks of interest significant for LTR",
+         show_colnames = F,
+         show_rownames = T,
+         gaps_col = c(9,12,19,22,26,29,32,36,40,43,46,49), 
+         cellheight = 14,    # height of each gene row
+         cellwidth = 14,
+         fontsize_row = 12)
+print(test_plot)
+dev.off()
+```
+
+
+## Cytokines subset on LRT significant.
+
+```{r}
+diff_markers <- na.omit(read.xlsx("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/paper_tcf1_analysis/Cytokine_Chemokine_BRITE_04060.xlsx", colNames = F))
+```
+
+```{r}
+cyto_mouse_present <- diff_markers$X1[diff_markers$X1 %in% rownames(normCounts)]
+```
+
+```{r}
+#check how these genes look in the LRT
+TCR_LRT <- res_LRT_tb %>% filter(gene %in% cyto_mouse_present ) %>% filter(padj < 0.0001) 
+cyto_lrt_genes <- TCR_LRT$gene
+```
+
+```{r, fig.height=12, fig.width=12}
+
+pheatmap(normCounts[cyto_lrt_genes,desired_order],
+         scale="row", 
+         color = colorRampPalette(c("navy", "white", "firebrick3"))(length(breaksList)), 
+         breaks = breaksList, 
+         cluster_rows = T, 
+         cluster_cols = FALSE, 
+         annotation_col = annot_col, 
+         annotation_colors = annotation_colors,
+         main = "Cytokines on LTR genes",
+         show_colnames = F,
+         show_rownames = T,
+         cellheight = 10,
+        cellwidth = 10,
+         gaps_col = c(9,12,19,22,26,29,32,36,40,43,46,49), 
+         fontsize_row = 12, plot=F)
+
+dev.off()
+
+```
+
+
+## Cytokines genes with peaks of interest and significant LTR.
+
+```{r, fig.height=10, fig.width=12}
+
+cyto_lrt_genes_peaks <- cyto_lrt_genes[cyto_lrt_genes %in% peaks_interest$SYMBOL]
+
+normcounts_ordered <- normCounts[cyto_lrt_genes_peaks,desired_order]
+row_clust <- hclust(dist(normcounts_ordered))
+row_order <- row_clust$order
+
+pdf(file = "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/tcr_cytokine_plots/cyto_lrt_peaks_interest.pdf",   # The directory you want to save the file in
+    width = 14, # The width of the plot in inches
+    height = 8) # The height of the plot in inches
+
+
+cyto <- pheatmap(normcounts_ordered[row_order,],
+         scale="row", 
+         color = colorRampPalette(c("navy", "white", "firebrick3"))(length(breaksList)), 
+         breaks = breaksList, 
+         cluster_rows = F, 
+         cluster_cols = FALSE, 
+         annotation_col = annot_col, 
+         annotation_colors = annotation_colors,
+         main = "Cytokine genes with peaks and LTR",
+         show_colnames = F,
+         show_rownames = T,
+         cellheight = 14,
+        cellwidth = 14,
+         gaps_col = c(9,12,19,22,26,29,32,36,40,43,46,49), 
+         fontsize_row = 12, 
+        plot=F)
+print(cyto)
+dev.off()
+
+```
+
+
+#  {.unnumbered}
+
+# Session Info
+
+```{r session, message=FALSE, warning=FALSE, cache=FALSE,echo=FALSE, fig.width=10, fig.height=5.5, context="data"}
+sessionInfo()
+```
