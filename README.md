@@ -6,7 +6,7 @@ Scripts related to the analysis of the bulk RNA-seq and ATAC-seq datasets from F
 
 ## DATA AVAILABILITY
 
-* Sequencing reads and processed (raw and normalized counts) can be downloaded from **GEO: GSE306736**.
+* Sequencing raw reads and processed files can be downloaded from **GEO: GSE306736** and **GEO: GSE306744**.
 
 ## DATA ANALYSIS
 
