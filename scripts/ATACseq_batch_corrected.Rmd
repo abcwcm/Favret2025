@@ -167,6 +167,8 @@ vsd <- readRDS("atac_sva_vsd.RData")
 ```{r}
 ntop = 1000
 ```
+Extended Figure 4a:
+PCA comparing chromatin accessibility between naive and differentiated CD8 T cells by the top 1k variable peaks. Each symbol represents a single biological replicate. Symbols indicate samples generated in the current study as well as from published studies(GSE209712)( GSE89308).
 
 
 Top `ntop` most variable genes based on VST normalized data
@@ -368,7 +370,6 @@ new_values$new_value <- ifelse(new_values$direction =="positive", new_values$new
 ```
 
 
-
 ```{r printDEnumbers, eval=FALSE, fig.height=15, fig.width=20}
 # Color based on value
 color <- ifelse(new_values$new_value < 0,  "lightblue", "pink")
@@ -382,6 +383,8 @@ ggplot(new_values, aes(x = comparison, y = new_value)) +
   ylab("Value") +
   coord_flip()
 ```
+Figure 5B:
+Number of differentially accessible chromatin peaks (DAC) changing during each transition (opening peaks, red; closing peaks, blue; false discovery rate (FDR)<0.05).
 
 
 ```{r}

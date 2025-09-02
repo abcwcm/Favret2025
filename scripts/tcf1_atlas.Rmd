@@ -299,6 +299,9 @@ dev.off()
 
 # Supervised clustering {.tabset}
 
+Figure 5D:
+Heatmap of TCF1 ChIP+ motif+ peaks clustered by the direction of peak change between N to the pre-division time points and then hierarchically, with z-score normalization across rows. 
+
 Run supervised clustering treating Naive as one group, then the 6,12,24h as pre-division, P1-3,P4-6 as early-division and then E5d/M as memory. 
 
 ```{r}
@@ -385,6 +388,9 @@ row_anno <- data.frame(Cluster = as.factor(row_clusters))
 # {-}
 
 # PCA based on these peaks {.tabset}
+
+Figure 5C:
+PCA comparing chromatin accessibility of TCF1 ChIP+ motif+ peaks in naive and differentiated CD8 T cells. 
 
 
 ```{r}

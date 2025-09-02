@@ -367,7 +367,6 @@ desired_order <- decoder.data %>%
 desired_order <- as.character(desired_order)
 ```
 
-In this new analysis what I have done has been the following: Run LTR analysis: Subset the LTR analysis based on the genes in the patwhays of interest. Keep only genes below p \< 0.0001. Plot them in a heatmap and cluster them by hierarchical clustering.
 
 ```{r, fig.height=18, fig.width=12}
 breaksList = seq(-1.5, 1.5, by = 0.1)
@@ -411,6 +410,9 @@ peaks_interest <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/ju
 
 ## TCR signaling (mmu04660 KEGG) genes subseted by peaks of interest significant for LTR.
 
+Extended Data Figure 4D:
+Heatmap showing TCR signaling genes (KEGG mmu04660) containing TCF1-regulated peaks that were differentially-expressed by LRT analysis (P<0.0001), z-score normalization across rows.
+
 ```{r, fig.height=10, fig.width=12}
 tcr_lrt_genes_peaks <- tcr_lrt_genes[tcr_lrt_genes %in% peaks_interest$SYMBOL]
 counts_interest <- normCounts[tcr_lrt_genes_peaks,desired_order]
@@ -442,6 +444,7 @@ dev.off()
 
 
 ## Cytokines subset on LRT significant.
+
 
 ```{r}
 diff_markers <- na.omit(read.xlsx("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/paper_tcf1_analysis/Cytokine_Chemokine_BRITE_04060.xlsx", colNames = F))
@@ -481,6 +484,10 @@ dev.off()
 
 
 ## Cytokines genes with peaks of interest and significant LTR.
+
+Figure 5G:
+Heatmap showing cytokine/chemokine receptor genes (KEGG map04060) containing TCF1-regulated peaks that were differentially-expressed by LRT analysis (P<0.0001), z-score normalization across rows. 
+
 
 ```{r, fig.height=10, fig.width=12}
 
