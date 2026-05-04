@@ -127,7 +127,7 @@ for (k in seq_along(both_matches)) {
 rownames(counts_old_data) <- counts_old_data$gene_id
 counts_old_data$gene_id <- NULL
 names(counts_old_data) <- str_extract_all(names(counts_old_data), "[0-9]*-MP-[0-9]*|SRR[0-9]*_GSM[0-9]*")
-counts_old_data <- counts_old_data %>% dplyr::rename("8781-MP-0001_michael"="8781-MP-0001", "8781-MP-0002_michael"="8781-MP-0002", "8781-MP-0003_michael"="8781-MP-0003")
+#counts_old_data <- counts_old_data %>% dplyr::rename("8781-MP-0001_michael"="8781-MP-0001", "8781-MP-0002_michael"="8781-MP-0002", "8781-MP-0003_michael"="8781-MP-0003")
 ```
 
 ```{r}
