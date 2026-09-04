@@ -49,8 +49,8 @@ Create atlas based on the intersect of our ATAC and the public ChipSeq data. And
 
 ```{r}
 #read the annotated atlas
-consensus_peaks_anno_gr <- read.table("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", header = T)
-decoder.data <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/atac_decoder_july2025.csv")
+consensus_peaks_anno_gr <- read.table("july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", header = T)
+decoder.data <- read.csv("july2025_analysis_paper/ATAC/atac_decoder_july2025.csv")
 
 ```
 
@@ -74,7 +74,7 @@ normCounts = assay(vsd)
 
 ```{r}
 #load file
-#chip_seq <- read.table("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/paper_tcf1_analysis/chipseq/GSE164670_22286_Sample_naiveCD8_TCF1_20160827000_peaks.xls", header = T)
+#chip_seq <- read.table("paper_tcf1_analysis/chipseq/GSE164670_22286_Sample_naiveCD8_TCF1_20160827000_peaks.xls", header = T)
 ```
 
 Do the lift over of the 19042 peaks from the public Chip-Seq. And following their paper subset on peaks with fold enrichment > 4.
@@ -82,11 +82,11 @@ Do the lift over of the 19042 peaks from the public Chip-Seq. And following thei
 ```{r, eval=F}
 #conf_chipseq <- chip_seq %>% filter(fold_enrichment >= 4)
 #bed_conf_chipseq <- conf_chipseq %>% dplyr::select(chr, start, end)
-#write.table(bed_conf_chipseq, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/chipseq/bed_conf_chipseq.bed", sep = "\t", quote = F, col.names = F, row.names = F)
+#write.table(bed_conf_chipseq, "july2025_analysis_paper/ATAC/chipseq/bed_conf_chipseq.bed", sep = "\t", quote = F, col.names = F, row.names = F)
 ```
 
 ```{r}
-lifted_bed_conf_chipseq_df <- read.table("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/paper_tcf1_analysis/chipseq/hglft_bed_conf_chipseq.bed")
+lifted_bed_conf_chipseq_df <- read.table("paper_tcf1_analysis/chipseq/hglft_bed_conf_chipseq.bed")
 lifted_bed_conf_chipseq <- lifted_bed_conf_chipseq_df[,1:3]
 ```
 
@@ -148,7 +148,7 @@ rownames(peaks_overlap_chipseq) <- peaks_overlap_chipseq$seqname_pasted
 ```
 
 ```{r}
-write.csv(peaks_overlap_chipseq, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/chip_peaks_overlap.csv", quote = F, row.names = T)
+write.csv(peaks_overlap_chipseq, "july2025_analysis_paper/ATAC/TCF1_peak_atlas/chip_peaks_overlap.csv", quote = F, row.names = T)
 ```
 
 
@@ -164,7 +164,7 @@ First download JasPar2024 database motifs to then use it in Homer. (using -known
 
 ```{r, eval=FALSE}
 dumpJaspar(
-  "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/jaspar_2024",
+  "july2025_analysis_paper/ATAC/TCF1_peak_atlas/jaspar_2024",
   pkg = "JASPAR2024",
   opts = list(tax_group = "vertebrates"),
   pseudocount = 1,
@@ -175,7 +175,7 @@ dumpJaspar(
 
 ```{r, eval=FALSE}
 atlas_chipseq_bed <- peaks_interest_chip_seq_overlap %>% dplyr::select(seqnames, start, end, peakID)
-write.table(atlas_chipseq_bed, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/atlas_chipseq_bed.bed", quote = F, row.names = F, col.names = F, sep = "\t")
+write.table(atlas_chipseq_bed, "july2025_analysis_paper/ATAC/TCF1_peak_atlas/atlas_chipseq_bed.bed", quote = F, row.names = F, col.names = F, sep = "\t")
 ```
 
 Run HOMER in the terminal as follows:
@@ -184,7 +184,7 @@ findMotifsGenome.pl atlas_chipseq_bed.bed mm10 . -find jaspar_2024 > jaspar_2024
 
 ```{r}
 #read results
-jaspar_motifs <- read.table("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/jaspar_2024_chipseq_atlas_overlap.txt", sep = "\t", header = T)
+jaspar_motifs <- read.table("july2025_analysis_paper/ATAC/TCF1_peak_atlas/jaspar_2024_chipseq_atlas_overlap.txt", sep = "\t", header = T)
 ```
 
 ```{r}
@@ -200,7 +200,7 @@ After annotating the peaks with "MA0769.3" motif we have `r dim(peaks_interest_t
 
 ```{r}
 #annotated chipseq peaks.
-write.table(peaks_interest_tcf7_high, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/peaks_interest_tcf7_high.txt", quote = F, row.names = F, col.names = F, sep = "\t")
+write.table(peaks_interest_tcf7_high, "july2025_analysis_paper/ATAC/TCF1_peak_atlas/peaks_interest_tcf7_high.txt", quote = F, row.names = F, col.names = F, sep = "\t")
 
 ```
 
@@ -224,7 +224,7 @@ rownames(norm_tcf7_df) <- norm_tcf7_df$seqname_pasted
 ```
 
 ```{r}
-write.csv(norm_tcf7_df, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/chipseq_normCounts_tcf7_high.csv")
+write.csv(norm_tcf7_df, "july2025_analysis_paper/ATAC/TCF1_peak_atlas/chipseq_normCounts_tcf7_high.csv")
 ```
 
 ```{r}
@@ -235,7 +235,7 @@ corrected_peak_ineterest <- as.data.frame(normCounts["chr11:52260902-52261302",d
 
 
 ```{r}
-write.csv(corrected_peak_ineterest, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/peak_interest_chr11_52260902_52261302.csv")
+write.csv(corrected_peak_ineterest, "july2025_analysis_paper/ATAC/TCF1_peak_atlas/peak_interest_chr11_52260902_52261302.csv")
 ```
 
 
@@ -279,7 +279,7 @@ normCounts_tcf7_chip_scaled <- t(apply(normCounts_tcf7_chip, 1, scale))
 ```
 
 ```{r}
-png("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/chipseq_heatmap.png", width = 2000, height = 2500, res = 300)
+png("july2025_analysis_paper/ATAC/TCF1_peak_atlas/chipseq_heatmap.png", width = 2000, height = 2500, res = 300)
 pheatmap(normCounts_tcf7_chip_scaled,
          scale = "none",
          color = colorRampPalette(rev(brewer.pal(n = 5, name = "PiYG")))(length(breaksList)), 
@@ -382,7 +382,7 @@ row_anno <- data.frame(Cluster = as.factor(row_clusters))
 
 
 ```{r}
-#write.csv(row_anno, "//SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/supervised_clustering_pre_early_groups_round1.csv", quote = F, row.names = T, col.names = T)
+#write.csv(row_anno, "/july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/supervised_clustering_pre_early_groups_round1.csv", quote = F, row.names = T, col.names = T)
 ```
 
 # {-}
@@ -395,7 +395,7 @@ PCA comparing chromatin accessibility of TCF1 ChIP+ motif+ peaks in naive and di
 
 ```{r}
 #read the annotated atlas
-consensus_peaks_anno_gr <- read.table("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", header = T)
+consensus_peaks_anno_gr <- read.table("july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", header = T)
 ```
 
 ```{r}
@@ -404,7 +404,7 @@ peaks_atlas_sub <- consensus_peaks_anno_gr %>% dplyr::select(SYMBOL, seqname_pas
 
 
 ```{r}
-row_anno <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/supervised_clustering_pre_early_groups_round1.csv", row.names = 1)
+row_anno <- read.csv("july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/supervised_clustering_pre_early_groups_round1.csv", row.names = 1)
 row_anno$seqname_pasted <- rownames(row_anno)
 row_anno <- join(row_anno,peaks_atlas_sub, type = "inner" )
 
@@ -460,7 +460,7 @@ p <- qplot(
     legend.position = "none"  # fully removes the legend
   )
 
-ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/round1_peaks_PCA.pdf", plot = p, width = 10, height = 8, dpi = 300)
+ggsave("july2025_analysis_paper/ATAC/round1_peaks_PCA.pdf", plot = p, width = 10, height = 8, dpi = 300)
 
 ```
 
