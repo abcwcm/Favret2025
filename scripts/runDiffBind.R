@@ -2,7 +2,7 @@ library(DiffBind)
 library(magrittr)
 library(DESeq2)
 
-setwd("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/paper_tcf1_analysis")
+setwd("paper_tcf1_analysis")
 
 DB <- dba(sampleSheet = "atac_decoder_diffBind_june2023.csv", peakCaller = "macs", peakFormat = "narrow", config=data.frame(AnalysisMethod=DBA_DESEQ2))
 DB <- dba.blacklist(DB, blacklist=DBA_BLACKLIST_MM10, greylist=FALSE)
