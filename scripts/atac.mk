@@ -29,8 +29,6 @@ CUT = /bin/cut
 PASTE = /usr/bin/paste
 
 ### USER TOOLS
-#BWA_PIPELINE_INIT = /zenodotus/abc/scratch/paz2005/epicore_bwa.git/bin/init.sh
-#BWA_PIPELINE = /zenodotus/abc/scratch/paz2005/epicore_bwa.git/bin/bwa-aligner.sh
 BWA = ~/miniconda3/envs/mary_philip_atac/bin/bwa #v0.7.17
 SAMTOOLS = ~/miniconda3/envs/mary_philip_atac/bin/samtools  #v 1.6
 PYTHON = ~/miniconda3/envs/mary_philip_atac/bin/python  #v 3.7.16 
@@ -50,12 +48,12 @@ TRIM_GALORE = ~/miniconda3/envs/mary_philip_atac/bin/trim_galore #v0.6.10
 
 
 ### REFERENCES
-ANNOTATION = /local/storage/maa7095/references/mouse/GRCm38.p6_M25/gencode.vM25.annotation.gtf
-REFERENCE_DIR = /local/storage/maa7095/references/mouse/GRCm38.p6_M25/BWA
+ANNOTATION = references/mouse/GRCm38.p6_M25/gencode.vM25.annotation.gtf
+REFERENCE_DIR = references/mouse/GRCm38.p6_M25/BWA
 REFERENCE_PREFIX = GRCm38.primary_assembly.genome.fa
-REFERENCE_FA = /local/storage/maa7095/references/mouse/GRCm38.p6_M25/BWA/GRCm38.primary_assembly.genome.fa
-REFERENCE_INFO = /local/storage/maa7095/references/mouse/GRCm38.p6_M25/BWA/GRCm38.primary_assembly.genome.fa.fai
-BLACKLIST_REGIONS = /local/storage/maa7095/references/blacklist_regions/mm10-blacklist.v2.bed
+REFERENCE_FA = references/mouse/GRCm38.p6_M25/BWA/GRCm38.primary_assembly.genome.fa
+REFERENCE_INFO = references/mouse/GRCm38.p6_M25/BWA/GRCm38.primary_assembly.genome.fa.fai
+BLACKLIST_REGIONS = references/blacklist_regions/mm10-blacklist.v2.bed
 
 ### OPTIONS
 SHIFT_SIZE = -75

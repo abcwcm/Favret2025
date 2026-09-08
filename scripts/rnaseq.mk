@@ -20,14 +20,14 @@ SAMTOOLS = /programs/samtools-1.15.1-r/bin/samtools # v1.15.1
 FEATURE_COUNTS = ~/miniconda3/envs/mary_philip_atac/bin/featureCounts # v2.0.1
 JAVA = /usr/bin/java # v13.0.2
 FASTQC = ~/miniconda3/envs/mary_philip_atac/bin/fastqc # v0.11.8
-QORTS =  /local/storage/maa7095/Softwares/QoRTs-STABLE.jar# v1.3.6
+QORTS =  Softwares/QoRTs-STABLE.jar# v1.3.6
 BAM_COVERAGE = ~/miniconda3/envs/mary_philip_atac/bin/bamCoverage # v3.5.1
 MULTIQC = ~/miniconda3/envs/mary_philip_atac/bin/multiqc #v1.12
 
 ### REFERENCES
-REFERENCE =  /local/storage/maa7095/references/mouse/GRCm38.p6_M25/
-REFERENCE_FA = /local/storage/maa7095/references/mouse/GRCm38.p6_M25/GRCm38.primary_assembly.genome.fa
-ANNOTATION =  /local/storage/maa7095/references/mouse/GRCm38.p6_M25/gencode.vM25.annotation.gtf
+REFERENCE =  references/mouse/GRCm38.p6_M25/
+REFERENCE_FA = references/mouse/GRCm38.p6_M25/GRCm38.primary_assembly.genome.fa
+ANNOTATION =  references/mouse/GRCm38.p6_M25/gencode.vM25.annotation.gtf
 
 ### PARAMETERS
 STAR_OPTIONS = --runThreadN 8 \

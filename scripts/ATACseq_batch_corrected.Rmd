@@ -55,7 +55,7 @@ library(sva)
 
 
 ```{r}
-decoder.data <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/atac_decoder_july2025.csv")
+decoder.data <- read.csv("july2025_analysis_paper/ATAC/atac_decoder_july2025.csv")
 ```
 
 
@@ -72,7 +72,7 @@ rownames(decoder.data) <- decoder.data$SampleID
 
 
 ```{r}
-DB <- readRDS("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/mary_tcf1paper_peaks.Rds")
+DB <- readRDS("july2025_analysis_paper/ATAC/mary_tcf1paper_peaks.Rds")
 #return raw peaks
 DB <- dba.count(DB, peaks=NULL, score=DBA_SCORE_READS)
 
@@ -224,7 +224,7 @@ p <- qplot(
     legend.position = "none"  # fully removes the legend
   )
 
-ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/ATAC_pca_batch_corrected_no_names.pdf", plot = p, width = 10, height = 8, dpi = 300)
+ggsave("july2025_analysis_paper/ATAC/ATAC_pca_batch_corrected_no_names.pdf", plot = p, width = 10, height = 8, dpi = 300)
 
 ```
 
@@ -248,7 +248,7 @@ consensus_peaks_anno_gr$basic_annotation[grep("Downstream|Intergenic", consensus
 consensus_peaks_anno_gr$peakID <- paste0("peak_",seq(1, nrow(consensus_peaks_anno_gr)))
 consensus_peaks_anno_gr$seqname_pasted <- paste0(consensus_peaks_anno_gr$seqnames, ":", consensus_peaks_anno_gr$start,"-", consensus_peaks_anno_gr$end )
 #rownames(consensus_peaks_anno_gr) <- consensus_peaks_anno_gr$peakID
-write.table(consensus_peaks_anno_gr, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", col.names = T, row.names = F)
+write.table(consensus_peaks_anno_gr, "july2025_analysis_paper/ATAC/peak_atlas_annotation.txt", sep = "\t", col.names = T, row.names = F)
 subset_anno <- consensus_peaks_anno_gr %>% dplyr::select(annotation, SYMBOL, seqname_pasted)
 ```
 
@@ -299,7 +299,7 @@ In addition to pairwise tests, we can try determine  genes which change differen
 
 ```{r }
 normCounts = assay(vsd)
-write.csv(normCounts,"/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/corrected_log_transform_counts.csv",quote = F )
+write.csv(normCounts,"july2025_analysis_paper/ATAC/corrected_log_transform_counts.csv",quote = F )
 varInt="Condition_2"
 de.all <- list()
 alphaTR = 0.05
@@ -322,7 +322,7 @@ for (comp in combn(nlevels(colData(dds)[,varInt]), 2, simplify=FALSE)){
   res$peak_position <- rownames(res)
   res <- join(res, subset_anno, type="inner")
   res <- res %>% dplyr::select(peak_position, everything())
-  write.csv(res, paste0("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/deseq2_results/", levelTest,"_vs_",levelRef, "_deseq2_res.csv"), quote = F)
+  write.csv(res, paste0("july2025_analysis_paper/ATAC/deseq2_results/", levelTest,"_vs_",levelRef, "_deseq2_res.csv"), quote = F)
 
 }
 ```

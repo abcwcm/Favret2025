@@ -50,7 +50,7 @@ library(msigdbdf)
 ```
 
 ```{r decoder}
-decoder.data <- read.xlsx("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/rna_metadata_july2025.xlsx")
+decoder.data <- read.xlsx("july2025_analysis_paper/RNA/rna_metadata_july2025.xlsx")
 ```
 
 ```{r}
@@ -61,7 +61,7 @@ decoder.data$condition_new <- factor(decoder.data$condition_new, levels = c("N" 
 ```
 
 ```{r}
-counts_new_data <- read.table(file = "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/rna/trimmed/gene.counts.txt", header = TRUE, check.names=FALSE, row.names=1)
+counts_new_data <- read.table(file = "rna/trimmed/gene.counts.txt", header = TRUE, check.names=FALSE, row.names=1)
 colnames(counts_new_data) <- str_replace_all(colnames(counts_new_data), ".merged.bam", "")
 
 decoder.data_new_data <- decoder.data[decoder.data$sample.ID %in% colnames(counts_new_data),]
@@ -139,7 +139,7 @@ all_counts <- cbind(counts_new_data,counts_old_data)
 #order based on metadta order
 all_counts <- all_counts[,decoder.data$sample.ID]
 
-write.table(all_counts, "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/raw_three_batches_counts.csv", sep = ",", quote = F)
+write.table(all_counts, "july2025_analysis_paper/RNA/raw_three_batches_counts.csv", sep = ",", quote = F)
 ```
 
 # Samples
@@ -189,7 +189,7 @@ rownames(dataGG) <- dataGG$replicate
 ```{r}
 p = qplot(PC1, PC2, data = dataGG, shape=Batch, size=I(3),  main = paste0("PC1 vs PC2, top ", ntop,  " variable genes")) + labs(x = paste0("PC1, VarExp:", round(percentVar[1],4)), y = paste0("PC2, VarExp:", round(percentVar[2],4))) + theme_bw() + theme(legend.position="bottom")   +geom_label_repel(aes(label=row.names(dataGG)))
 pp2 <- p + ggalt::geom_encircle(data=dataGG,aes(group=condition_new, fill = condition_new), s_shape=0.2, expand=0.07, alpha=0.2, show.legend = T) 
-ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/RNA_pca_no_batch_correction.png", plot = pp2, width = 10, height = 8, dpi = 300)
+ggsave("july2025_analysis_paper/RNA/RNA_pca_no_batch_correction.png", plot = pp2, width = 10, height = 8, dpi = 300)
 
 ```
 
@@ -280,7 +280,7 @@ p <- qplot(
     legend.position = "none",
   ) 
 
-ggsave("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/RNA_pca_batch_corrected_no_names.pdf", plot = p, width = 10, height = 8, dpi = 300)
+ggsave("july2025_analysis_paper/RNA/RNA_pca_batch_corrected_no_names.pdf", plot = p, width = 10, height = 8, dpi = 300)
 ```
 
 #  {.unnumbered}
@@ -290,7 +290,7 @@ normCounts = assay(vsd)
 ```
 
 ```{r}
-write.csv(normCounts,"/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/corrected_log_transform_RNA_counts.csv",quote = F )
+write.csv(normCounts,"july2025_analysis_paper/RNA/corrected_log_transform_RNA_counts.csv",quote = F )
 ```
 
 
@@ -404,7 +404,7 @@ dev.off()
 
 ```{r}
 #filtered by the peaks of interest
-peaks_interest <- read.csv("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/annotated_supervised_clustering_pre_early_groups_round1.csv")
+peaks_interest <- read.csv("july2025_analysis_paper/ATAC/TCF1_peak_atlas/supervised_clustering/annotated_supervised_clustering_pre_early_groups_round1.csv")
 
 ```
 
@@ -419,7 +419,7 @@ counts_interest <- normCounts[tcr_lrt_genes_peaks,desired_order]
 row_clust <- hclust(dist(counts_interest))
 row_order <- row_clust$order
 
-pdf(file = "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/tcr_cytokine_plots/tcr_lrt_peaks_interest.pdf",   # The directory you want to save the file in
+pdf(file = "july2025_analysis_paper/RNA/tcr_cytokine_plots/tcr_lrt_peaks_interest.pdf",   # The directory you want to save the file in
     width = 14, # The width of the plot in inches
     height = 12) # The height of the plot in inches
 
@@ -447,7 +447,7 @@ dev.off()
 
 
 ```{r}
-diff_markers <- na.omit(read.xlsx("/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/paper_tcf1_analysis/Cytokine_Chemokine_BRITE_04060.xlsx", colNames = F))
+diff_markers <- na.omit(read.xlsx("paper_tcf1_analysis/Cytokine_Chemokine_BRITE_04060.xlsx", colNames = F))
 ```
 
 ```{r}
@@ -497,7 +497,7 @@ normcounts_ordered <- normCounts[cyto_lrt_genes_peaks,desired_order]
 row_clust <- hclust(dist(normcounts_ordered))
 row_order <- row_clust$order
 
-pdf(file = "/SSD/maa7095/mary_philip/atac_bulk_may23/Work_dir/july2025_analysis_paper/RNA/tcr_cytokine_plots/cyto_lrt_peaks_interest.pdf",   # The directory you want to save the file in
+pdf(file = "july2025_analysis_paper/RNA/tcr_cytokine_plots/cyto_lrt_peaks_interest.pdf",   # The directory you want to save the file in
     width = 14, # The width of the plot in inches
     height = 8) # The height of the plot in inches
 
